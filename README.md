@@ -1,6 +1,6 @@
 # Saigon Photo Shoot, the photo-map app
 
-Repository: `StreetEye`. This is a starter: a page and the plan. The map is not built yet. The event website is in `Eventlifephoto`.
+Repository: `Streetphotos` (local folder `StreetEye`). This is a starter: a page and the plan. The map is not built yet. The event website is in [saigonphotoshoot](https://github.com/Sherlock2019/saigonphotoshoot).
 
 ## WHY
 
@@ -31,7 +31,8 @@ A phone app to take or choose a picture, pin it on a map of Vietnam and credit i
 Requirements: Node.js 20 or newer.
 
 ```bash
-cd ~/StreetEye
+git clone git@github.com:Sherlock2019/Streetphotos.git
+cd Streetphotos
 ./start.sh          # http://localhost:4410
 ./start.sh stop
 ```
