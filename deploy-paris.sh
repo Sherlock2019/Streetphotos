@@ -3,7 +3,8 @@
 # ./deploy-paris.sh rollback   back to the previous version
 set -euo pipefail
 cd "$(dirname "$0")"
-H=streeteye.15-237-116-247.sslip.io
+H=streetphotomap.15-237-116-247.sslip.io
+OLD=streeteye.15-237-116-247.sslip.io   # the first address, sends visitors to the new one
 SSH="$HOME/mamaboon.sh"
 
 if [ "${1:-}" != rollback ]; then
@@ -11,9 +12,9 @@ if [ "${1:-}" != rollback ]; then
   tar -czf - server.mjs public | $SSH 'cat > /tmp/streeteye-new.tgz'
 fi
 
-$SSH "sudo bash -s -- '$H' '${1:-deploy}'" <<'REMOTE'
+$SSH "sudo bash -s -- '$H' '${1:-deploy}' '$OLD'" <<'REMOTE'
 set -euo pipefail
-H=$1; MODE=$2; APP=/opt/streeteye; DATA=/var/lib/streeteye; BK=/var/backups/streeteye; ACME=/var/www/streeteye
+H=$1; MODE=$2; OLD=$3; APP=/opt/streeteye; DATA=/var/lib/streeteye; BK=/var/backups/streeteye; ACME=/var/www/streeteye
 UP=/etc/nginx/streeteye.port; SITE=/etc/nginx/sites-available/streeteye
 ok() { for _ in $(seq 40); do curl -m 2 -fsS "http://127.0.0.1:$1/api/health" >/dev/null 2>&1 && return 0; sleep 0.25; done; return 1; }
 test_nginx() { nginx -t 2>/tmp/streeteye-nginx.log || { cat /tmp/streeteye-nginx.log; return 1; }; }
@@ -64,19 +65,20 @@ systemctl enable -q --now streeteye@$NEW
 ok $NEW || { journalctl -u streeteye@$NEW -n 20 --no-pager; systemctl disable -q --now streeteye@$NEW; echo "New version does not answer; nothing switched."; exit 1; }
 
 if [ ! -f /etc/letsencrypt/live/$H/fullchain.pem ]; then
-  printf 'server {\n listen 80; listen [::]:80;\n server_name %s;\n location ^~ /.well-known/acme-challenge/ { root %s; }\n location / { return 404; }\n}\n' $H $ACME > $SITE
-  ln -sf $SITE /etc/nginx/sites-enabled/streeteye
-  test_nginx || { rm /etc/nginx/sites-enabled/streeteye; exit 1; }
+  TMP=/etc/nginx/sites-enabled/streeteye-cert # beside the live site, which keeps answering
+  printf 'server {\n listen 80; listen [::]:80;\n server_name %s;\n location ^~ /.well-known/acme-challenge/ { root %s; }\n location / { return 404; }\n}\n' $H $ACME > $TMP
+  test_nginx || { rm $TMP; exit 1; }
   systemctl reload nginx; sleep 1
-  certbot certonly --webroot -w $ACME -d $H --non-interactive --quiet --deploy-hook 'systemctl reload nginx' || { rm /etc/nginx/sites-enabled/streeteye; systemctl reload nginx; echo "Certificate refused."; exit 1; }
+  certbot certonly --webroot -w $ACME -d $H --non-interactive --quiet --deploy-hook 'systemctl reload nginx' || { rm $TMP; systemctl reload nginx; echo "Certificate refused."; exit 1; }
+  rm $TMP
 fi
 [ -f $UP ] || echo "proxy_pass http://127.0.0.1:$NEW;" > $UP
-cp -p $SITE $SITE.old
+cp -p $SITE $SITE.old 2>/dev/null || true
 cat > $SITE <<N
 # StreetEye, written by deploy-paris.sh
 server {
     listen 80; listen [::]:80;
-    server_name $H;
+    server_name $H $OLD;
     location ^~ /.well-known/acme-challenge/ { root $ACME; }
     location / { return 301 https://\$host\$request_uri; }
 }
@@ -95,6 +97,17 @@ server {
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
+}
+N
+[ -f /etc/letsencrypt/live/$OLD/fullchain.pem ] && cat >> $SITE <<N
+server {
+    listen 443 ssl; listen [::]:443 ssl;
+    server_name $OLD;
+    ssl_certificate /etc/letsencrypt/live/$OLD/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$OLD/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    server_tokens off;
+    return 301 https://$H\$request_uri;
 }
 N
 ln -sf $SITE /etc/nginx/sites-enabled/streeteye

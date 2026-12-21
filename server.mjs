@@ -59,6 +59,23 @@ const admKey = () => crypto.createHash('sha256').update(fs.readFileSync(ADM)).di
 const needAdmin = req => { if (!isAdmin(req)) throw new Bad('login', 401); };
 async function body(req, max = 2e5) { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Bad('json-only', 415); const b = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) throw new Bad('too-big', 413); b.push(c); } try { const o = JSON.parse(Buffer.concat(b)); if (o && typeof o === 'object') return o; } catch {} throw new Bad('json'); }
 
+/* ---------- cities: GeoNames (CC BY 4.0), biggest first: name, country, lat, lng, people, other names ---------- */
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').trim();
+const CITIES = fs.readFileSync(path.join(PUB, 'places.txt'), 'utf8').trim().split('\n').map(l => { const [name, cc, lat, lng, pop, alt] = l.split('\t'); return { name, cc, lat: +lat, lng: +lng, pop: +pop, key: fold(name), alt: alt ? alt.split('|') : [] }; });
+const BANDS = new Map(); for (const c of CITIES) { const b = Math.floor(c.lat); BANDS.has(b) ? BANDS.get(b).push(c) : BANDS.set(b, [c]); }
+const seenAt = new Map();
+function whereIs(lat, lng) { // the city a photo belongs to: big and near wins, in the country of the nearest one
+  const k = lat.toFixed(3) + ',' + lng.toFixed(3); if (seenAt.has(k)) return seenAt.get(k); const near = [], cos = Math.cos(lat * Math.PI / 180);
+  for (let b = Math.floor(lat) - 1; b <= Math.floor(lat) + 1; b++) for (const c of BANDS.get(b) || []) { let x = Math.abs(c.lng - lng); if (x > 180) x = 360 - x; const d = Math.hypot(c.lat - lat, x * cos) * 111; if (d < 110) near.push([d, c]); }
+  near.sort((a, b) => a[0] - b[0]); const cc = near[0]?.[1].cc || ''; let best = null, top = 0; for (const [d, c] of near) { const s = (c.pop + 1000) / (d * d + 25); if (d <= 60 && c.cc === cc && s > top) { top = s; best = c; } }
+  const r = { cc, city: best?.name || '' }; if (seenAt.size > 20000) seenAt.clear(); seenAt.set(k, r); return r;
+}
+function findCity(q) {
+  const f = fold(q); if (f.length < 2) return []; const b = [[], [], [], []];
+  for (const c of CITIES) { const i = c.key === f || c.alt.includes(f) ? 0 : c.key.startsWith(f) ? 1 : c.alt.some(a => a.startsWith(f)) ? 2 : c.key.includes(' ' + f) ? 3 : -1; if (i >= 0 && b[i].length < 8) b[i].push(c); }
+  const got = new Set(); return b.flat().filter(c => { const k = c.cc + c.name; return !got.has(k) && got.add(k); }).slice(0, 7).map(({ name, cc, lat, lng }) => ({ name, cc, lat, lng }));
+}
+
 /* ---------- Google ---------- */
 async function ask(url, o = {}) { let r; try { r = await fetch(url, { ...o, signal: AbortSignal.timeout(15000) }); } catch { throw new Bad('google-down', 502); } const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, j }; }
 const form = o => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
@@ -74,15 +91,16 @@ async function folder(u, tok) {
 }
 async function unshare(tok, file) { const r = await drive(tok, `files/${file}/permissions/anyoneWithLink`, { method: 'DELETE' }); return r.ok || r.status === 404; }
 
-const pinRow = p => ({ id: p.id, user: p.user, file: p.file, lat: p.lat, lng: p.lng, area: !!p.area, title: p.title, taken: p.taken, w: p.w, h: p.h });
+const pinRow = p => ({ id: p.id, user: p.user, file: p.file, lat: p.lat, lng: p.lng, area: !!p.area, title: p.title, taken: p.taken, w: p.w, h: p.h, ...whereIs(p.lat, p.lng) });
 const COLS = 'id,user,file,lat,lng,area,title,taken,w,h', meView = u => u ? { id: u.id, name: u.name, insta: u.insta } : null;
 
 const api = {
   'GET /api/health': () => ({ ok: true }),
   'GET /api/map': req => {
     const pins = all(`SELECT ${COLS} FROM pins WHERE hidden=0 ORDER BY at DESC LIMIT 5000`).map(pinRow), demo = setting('demo') !== 'off', ids = new Set(pins.map(p => p.user));
-    return { me: meView(me(req)), ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all('SELECT id,name,insta FROM users').filter(u => ids.has(u.id)).map(u => [u.id, { name: u.name, insta: u.insta }])), demo: demo ? DEMO : [] };
+    return { me: meView(me(req)), ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all('SELECT id,name,insta FROM users').filter(u => ids.has(u.id)).map(u => [u.id, { name: u.name, insta: u.insta }])), demo: demo ? DEMO.map(d => ({ ...d, ...whereIs(d.lat, d.lng) })) : [] };
   },
+  'GET /api/places': (req, ip) => { slow('s' + ip, 120, 6e4); return { places: findCity(text(new URL(req.url, 'http://x').searchParams.get('q'), 60)) }; },
   // the phone sends the photo straight to the person's Drive with this pass; it never comes here
   'POST /api/pass': async req => { const u = need(req); await body(req); slow('p' + u.id, 60, 36e5); const tok = await access(u); return { token: tok, folder: await folder(u, tok) }; },
   'POST /api/pins': async req => {
@@ -157,7 +175,7 @@ http.createServer(async (req, res) => {
     if (p === '/auth/google' || p === '/auth/back') return await signIn(req, res, u, ip);
     let m = p.match(/^\/s\/([0-9a-f]{16})\.jpg$/);
     if (m) { const s = one('SELECT stamp FROM pins WHERE id=? AND (hidden=0 OR ?)', m[1], +isAdmin(req)); if (!s) throw new Bad('not-found', 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400', ...HEAD }); return res.end(s.stamp); }
-    if (p === '/' || (m = p.match(/^\/(p|u)\/([\w-]{1,40})$/))) { // a shared link shows the stamp in chats
+    if (p === '/' || p === '/map' || (m = p.match(/^\/(p|u)\/([\w-]{1,40})$/))) { // a shared link shows the stamp in chats
       let h = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); const x = m?.[1] === 'p' && one('SELECT p.id,p.title,u.name FROM pins p JOIN users u ON u.id=p.user WHERE p.id=? AND hidden=0', m[2]);
       if (x) h = h.replace(/<title>.*?<\/title>/, () => `<title>${esc(x.title || 'StreetEye')}, ${esc(x.name)}</title>`).replace(/(og:title" content=")[^"]*/, (_, a) => a + esc(`${x.title || 'Street photo'}, ${x.name}`)).replace(/(og:image" content=")[^"]*/, (_, a) => `${a}${SITE}/s/${x.id}.jpg`); else h = h.replace(/(og:image" content=")/, (_, a) => a + SITE);
       res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache', ...HEAD }); return res.end(h);

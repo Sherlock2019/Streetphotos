@@ -1,3 +1,4 @@
+import { home, F, match } from '/home.js';
 const $ = (s, e = document) => e.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const Q = new URLSearchParams(location.search); let L10 = Q.get('lang') || mem.get('lang') || (navigator.language.startsWith('vi') ? 'vi' : 'en'); if (L10 !== 'vi') L10 = 'en';
@@ -10,9 +11,12 @@ const T = {
   newP: ['New stamp', 'Tem mới'], place: ['Move the map until the pin is where you took the picture', 'Di chuyển bản đồ để ghim đúng nơi bạn chụp'], title: ['Title', 'Tiêu đề'], opt: ['optional', 'không bắt buộc'], area: ['Show only the area (about 500 m), not the exact place', 'Chỉ hiện khu vực (khoảng 500 m), không hiện vị trí chính xác'], agree: ['I took this picture and the people in it agree. Anyone can see it through its link in my Google Drive.', 'Tôi chụp ảnh này và những người trong ảnh đồng ý. Ai cũng có thể xem ảnh qua liên kết trong Google Drive của tôi.'], put: ['Put it on the map', 'Ghim lên bản đồ'], home: ['Taken at a home? Show only the area.', 'Chụp tại nhà riêng? Chỉ nên hiện khu vực.'], up: ['Saving in your Google Drive…', 'Đang lưu vào Google Drive của bạn…'], pinned: ['Your stamp is on the map', 'Tem của bạn đã có trên bản đồ'], bad: ['This file could not be opened as a photo.', 'Không mở được tệp này như một bức ảnh.'],
   hello: ['Sign your photos', 'Ký tên ảnh của bạn'], helloP: ['This name and your Instagram appear on every photo you pin.', 'Tên này và Instagram của bạn hiện trên mỗi ảnh bạn ghim.'], name: ['Name', 'Tên'], save: ['Save', 'Lưu'], saved: ['Saved', 'Đã lưu'], mine: ['My stamps', 'Tem của tôi'], none: ['No stamp yet. Tap the red button to take your first picture.', 'Chưa có tem nào. Nhấn nút đỏ để chụp bức ảnh đầu tiên.'], del: ['Remove from the map and stop sharing', 'Gỡ khỏi bản đồ và ngừng chia sẻ'], delQ: ['Remove this photo from the map? It stays in your Google Drive.', 'Gỡ ảnh này khỏi bản đồ? Ảnh vẫn còn trong Google Drive của bạn.'], delOk: ['Removed. The photo is private again in your Drive.', 'Đã gỡ. Ảnh đã trở lại riêng tư trong Drive của bạn.'], delNo: ['Removed from the map, but Google did not answer: check the sharing of this photo in your Drive.', 'Đã gỡ khỏi bản đồ nhưng Google không phản hồi: hãy kiểm tra chia sẻ của ảnh này trong Drive.'], out: ['Sign out', 'Đăng xuất'], bye: ['Delete my account', 'Xóa tài khoản'], byeQ: ['Delete your account and remove all your photos from the map? They stay in your Google Drive.', 'Xóa tài khoản và gỡ tất cả ảnh của bạn khỏi bản đồ? Ảnh vẫn còn trong Google Drive.'], inst: ['Install the app', 'Cài ứng dụng'], instI: ['On iPhone: tap Share in Safari, then Add to Home Screen. On Android: browser menu, then Install app.', 'Trên iPhone: nhấn Chia sẻ trong Safari, rồi Thêm vào MH chính. Trên Android: menu trình duyệt, rồi Cài đặt ứng dụng.'],
   net: ['No answer. Check your connection and try again.', 'Không có phản hồi. Hãy kiểm tra kết nối và thử lại.'], slow: ['Too many tries. Wait a little.', 'Quá nhiều lần thử. Hãy đợi một chút.'], again: ['Google asks you to sign in again.', 'Google yêu cầu bạn đăng nhập lại.'], einsta: ['Check the Instagram name.', 'Kiểm tra tên Instagram.'], eup: ['Google Drive did not accept the photo. Check that your Drive is not full.', 'Google Drive không nhận ảnh. Hãy kiểm tra dung lượng Drive.'],
+  login: ['Log in', 'Đăng nhập'], homeB: ['Home', 'Trang chủ'], find: ['Search a city or a photo', 'Tìm thành phố hoặc ảnh'], go: ['Search', 'Tìm'], noHit: ['Nothing found. Try the name of a city.', 'Không tìm thấy. Hãy thử tên một thành phố.'], nobody: ['No photo in {n} yet. Be the first to pin one.', 'Chưa có ảnh nào ở {n}. Hãy là người đầu tiên ghim ảnh.'],
+  latest: ['Latest photos', 'Ảnh mới nhất'], prev: ['Previous photo', 'Ảnh trước'], next: ['Next photo', 'Ảnh tiếp theo'], pause: ['Pause', 'Tạm dừng'], play: ['Play', 'Phát'], country: ['Country', 'Quốc gia'], city: ['City', 'Thành phố'], allC: ['All countries', 'Tất cả quốc gia'], allT: ['All cities', 'Tất cả thành phố'], clear: ['Clear filters', 'Xóa bộ lọc'], more: ['More photos', 'Xem thêm ảnh'], bigM: ['Open the map', 'Mở bản đồ'],
+  geo: ['City names from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Every demo photo names its author and licence.', 'Tên thành phố từ <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Mỗi ảnh demo đều ghi tác giả và giấy phép.'],
 };
-const t = (k, o = {}) => T[k][L10 === 'vi' ? 1 : 0].replace(/\{(\w)\}/g, (_, x) => o[x]);
-const I = { map: '<svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>', me: '<svg viewBox="0 0 24 24"><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>', cam: '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></svg>', near: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>', eye: '<svg viewBox="0 0 34 20"><path d="M1 10C7 2 12 1 17 1s10 1 16 9c-6 8-11 9-16 9S7 18 1 10Z" fill="#fff"/><circle cx="17" cy="10" r="7" fill="#1c56a8"/><path d="m17 3 3 5h6M24 10l-3 5 2 1M17 17l-3-5H8M10 10l3-5" stroke="#fff" fill="none"/><circle cx="17" cy="10" r="2.600" fill="#d42b3c"/></svg>',
+const t = (k, o = {}) => T[k][L10 === 'vi' ? 1 : 0].replace(/\{(\w)\}/g, (_, x) => o[x]), touch = matchMedia('(pointer:coarse)').matches, full = () => document.body.classList.contains('full');
+const I = { map: '<svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>', me: '<svg viewBox="0 0 24 24"><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>', cam: '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></svg>', home: '<svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v10h-6v-6H9v6H3z"/></svg>', find: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>', near: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>', eye: '<svg viewBox="0 0 34 20"><path d="M1 10C7 2 12 1 17 1s10 1 16 9c-6 8-11 9-16 9S7 18 1 10Z" fill="#fff"/><circle cx="17" cy="10" r="7" fill="#1c56a8"/><path d="m17 3 3 5h6M24 10l-3 5 2 1M17 17l-3-5H8M10 10l3-5" stroke="#fff" fill="none"/><circle cx="17" cy="10" r="2.600" fill="#d42b3c"/></svg>',
   g: '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600A14.500 14.500 0 0 1 9.800 24c0-1.600.3-3.100.8-4.600l-8-6.200A24 24 0 0 0 0 24c0 3.900.9 7.500 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>' };
 let D = { pins: [], users: {}, demo: [], me: null }, toastT;
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); };
@@ -20,18 +24,20 @@ async function post(u, o = {}) {
   let r; try { r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }); } catch { throw new Error(t('net')); }
   const j = await r.json().catch(() => ({})); if (r.ok) return j; const e = new Error(t({ 'google-again': 'again', login: 'again', 'invalid:insta': 'einsta', 'slow-down': 'slow' }[j.error] || 'net')); e.code = j.error; throw e;
 }
-const pins = () => [...D.pins, ...D.demo], who = p => p.demo ? { name: p.by, insta: '' } : D.users[p.user] || { name: '?', insta: '' }, key = p => p.demo ? 'demo:' + p.by : p.user, small = p => p.demo ? `/demo/${p.id}-s.jpg` : `/s/${p.id}.jpg`, big = p => p.demo ? `/demo/${p.id}.jpg` : D.photo + p.file + '=w1600';
+const pins = () => [...D.pins, ...D.demo], who = p => p.demo ? { name: p.by, insta: '' } : D.users[p.user] || { name: '?', insta: '' }, key = p => p.demo ? 'demo:' + p.by : p.user, small = p => p.demo ? `/demo/${p.id}-s.jpg` : `/s/${p.id}.jpg`, mid = p => p.demo ? `/demo/${p.id}-m.jpg` : D.photo + p.file + '=w900', big = p => p.demo ? `/demo/${p.id}.jpg` : D.photo + p.file + '=w1600';
 const count = n => n === 1 ? t('n1') : t('nn', { n }), day = d => new Date(d + 'T12:00').toLocaleDateString(L10 === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const stamp = (p, extra = '') => `<button class="st" data-p="${esc(p.id)}" aria-label="${esc((p.title || t('n1')) + ', ' + who(p).name)}" ${extra}><span><img src="${esc(small(p))}" alt="" loading="lazy"></span></button>`;
 
 /* ---------- map ---------- */
 const [y0, x0, z0] = (mem.get('at') || '10.7785,106.695,14').split(',').map(Number);
-const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([y0, x0], z0), tiles = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
-tiles().addTo(map); const layer = L.layerGroup().addTo(map); let groups = [];
+const map = L.map('map', { zoomControl: false, attributionControl: true, scrollWheelZoom: false, dragging: !touch }).setView([y0, x0], z0), tiles = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+tiles().addTo(map); const layer = L.layerGroup().addTo(map); let groups = []; if (!touch) L.control.zoom({ position: 'bottomright' }).addTo(map);
+const H = home({ t: (k, o) => t(k, o), esc, map, toast: m => toast(m), open: s => open(s), draw: () => draw(), pins: () => pins(), who: p => who(p), small: p => small(p), mid: p => mid(p), big: p => big(p), count: n => count(n), lang: () => L10, me: () => D.me, last: () => last, full, busy: () => !!last, state: () => pins().map(p => p.id).join() + JSON.stringify(D.users) });
 // photos closer than one stamp on the screen become one pile
 function draw() {
   const z = map.getZoom(), b = map.getBounds().pad(.3), cells = []; groups = [];
-  for (const p of pins()) { if (!b.contains([p.lat, p.lng])) continue; const q = map.project([p.lat, p.lng], z), c = cells.find(c => Math.abs(c.q.x - q.x) < 62 && Math.abs(c.q.y - q.y) < 66); c ? c.pins.push(p) : cells.push({ q, pins: [p] }); }
+  H.render();
+  for (const p of pins()) { if (!match(p) || !b.contains([p.lat, p.lng])) continue; const q = map.project([p.lat, p.lng], z), c = cells.find(c => Math.abs(c.q.x - q.x) < 62 && Math.abs(c.q.y - q.y) < 66); c ? c.pins.push(p) : cells.push({ q, pins: [p] }); }
   layer.clearLayers();
   cells.forEach((c, i) => { const p = c.pins[0], n = c.pins.length; groups.push(c.pins); L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'sti', iconSize: [64, 72], iconAnchor: [32, 72], html: `<div class="st map ${n > 1 ? 'pile' : ''}"><span><img src="${esc(small(p))}" alt=""></span>${n > 1 ? `<b>${n}</b>` : ''}</div>` }), title: `${p.title || ''} ${who(p).name}`, alt: count(n) }).on('click', () => tap(groups[i])).addTo(layer); });
 }
@@ -42,15 +48,18 @@ function tap(g) { // far apart: come closer first; same place: show who took wha
 }
 
 /* ---------- screens: each one is a step the phone's back button undoes ---------- */
-const byId = i => pins().find(p => p.id === i), url = s => s?.v === 'photo' ? '/p/' + s.id : s?.v === 'person' && !s.who.startsWith('demo:') ? '/u/' + s.who : '/';
-function open(s, replace) { history[replace ? 'replaceState' : 'pushState'](s, '', url(s)); show(s); }
+const byId = i => pins().find(p => p.id === i), url = s => s?.v === 'photo' ? '/p/' + s.id : s?.v === 'person' && !s.who.startsWith('demo:') ? '/u/' + s.who : s?.v === 'map' || s?.m ? '/map' : '/';
+function open(s, replace) { if (s && s.v !== 'map' && full()) s.m = 1; history[replace ? 'replaceState' : 'pushState'](s, '', url(s)); show(s); }
 const back = () => history.state?.root === false || history.length > 1 && history.state ? history.back() : open(null, true);
 addEventListener('popstate', e => show(e.state));
-let last = null;
+let last = null, wasAt = 0;
+function mode(on) { // the map alone on the screen, or the home page
+  if (on === full()) return; const h = $('#home'); if (on) wasAt = h.scrollTop; document.body.classList.toggle('full', on); h.scrollTop = on ? 0 : wasAt; map.scrollWheelZoom[on ? 'enable' : 'disable'](); if (touch) map.dragging[on ? 'enable' : 'disable'](); map.invalidateSize({ animate: false }); draw(); foot();
+}
 function show(s) {
-  const sh = $('#sheet'), pg = $('#page'), full = ['photo', 'in', 'new', 'me', 'hello'].includes(s?.v); if (s?.v === 'new' && !draft) s = null; last = s;
-  if (!full) { pg.hidden = true; pg.innerHTML = ''; } sh.hidden = !['place', 'person', 'shoot'].includes(s?.v); $('#bar').querySelectorAll('[data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === (s?.v === 'me' ? 'me' : 'map')));
-  if (!s) return; const page = h => { pg.innerHTML = h; pg.hidden = false; pg.scrollTop = 0; }; V[s.v](s, sh, page); (full ? pg : sh).querySelector('.x')?.focus({ preventScroll: true });
+  const sh = $('#sheet'), pg = $('#page'), full = ['photo', 'in', 'new', 'me', 'hello'].includes(s?.v); if (s?.v === 'new' && !draft) s = null; last = s; mode(s?.v === 'map' || !!s?.m); $('.login').textContent = D.me ? D.me.name : t('login');
+  if (!full) { pg.hidden = true; pg.innerHTML = ''; } sh.hidden = !['place', 'person', 'shoot'].includes(s?.v); $('#bar').querySelectorAll('[data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === s?.v));
+  if (!V[s?.v]) return; const page = h => { pg.innerHTML = h; pg.hidden = false; pg.scrollTop = 0; }; V[s.v](s, sh, page); (full ? pg : sh).querySelector('.x')?.focus({ preventScroll: true });
 }
 const head = (h, sub = '') => `<div class="sh"><div><h2>${h}</h2>${sub}</div><button class="x" data-x aria-label="${t('close')}">×</button></div>`, instaLink = n => n ? `<a class="btn line" href="https://www.instagram.com/${esc(n)}/" target="_blank" rel="noopener">@${esc(n)}</a>` : '';
 const grid = l => `<div class="grid">${l.map(p => `<div>${stamp(p)}<small>${esc(p.title || (p.taken ? day(p.taken) : ''))}</small></div>`).join('')}</div>`;
@@ -60,7 +69,7 @@ const V = {
     sh.innerHTML = head(t('here'), `<small>${count(l.length)}</small>`) + `<div class="names"><button data-n="" aria-pressed="${!on}">${t('all')}</button>${people.map(([k, n]) => `<button data-n="${esc(k)}" aria-pressed="${on === k}">${esc(n)} ${l.filter(p => key(p) === k).length}</button>`).join('')}</div>${on ? `<div class="names">${more > seen.length ? `<button data-u="${esc(on)}">${esc(t('allOf', { n: w.name }))} (${more})</button>` : ''}${w.insta ? instaLink(w.insta) : ''}</div>` : ''}` + grid(seen);
     sh.querySelectorAll('[data-n]').forEach(b => b.onclick = () => open({ ...s, who: b.dataset.n || undefined }, true));
   },
-  person(s, sh) { const l = pins().filter(p => key(p) === s.who); if (!l.length) { sh.innerHTML = head(t('gone')); return; } const w = who(l[0]); sh.innerHTML = head(esc(w.name), `<small>${count(l.length)}</small>`) + (w.insta ? `<div class="names">${instaLink(w.insta)}</div>` : '') + grid(l); map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lng])).pad(.3), { maxZoom: 16, paddingBottomRight: [0, innerWidth < 820 ? innerHeight * .55 : 0] }); },
+  person(s, sh) { const l = pins().filter(p => key(p) === s.who); if (!l.length) { sh.innerHTML = head(t('gone')); return; } const w = who(l[0]); sh.innerHTML = head(esc(w.name), `<small>${count(l.length)}</small>`) + (w.insta ? `<div class="names">${instaLink(w.insta)}</div>` : '') + grid(l); map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lng])).pad(.3), { maxZoom: 16, paddingBottomRight: [0, full() && innerWidth < 820 ? innerHeight * .55 : 0] }); },
   photo(s, sh, page) {
     const p = byId(s.id); if (!p) return page(`<div class="pg">${head(t('gone'))}</div>`); const w = who(p), mine = D.me && p.user === D.me.id;
     page(`<article class="ph"><button class="x" data-x aria-label="${t('close')}">×</button><div class="im"><img class="low" src="${esc(small(p))}" alt=""><img class="hi" src="${esc(big(p))}" alt="${esc(p.title || t('by', { n: w.name }))}" ${p.w ? `width="${p.w}" height="${p.h}" style="width:auto;height:auto"` : ''}></div><div class="bd">${p.title ? `<h2>${esc(p.title)}</h2>` : ''}<p>${[p.taken && day(p.taken), p.area && t('approx')].filter(Boolean).join(', ')} ${p.demo ? `<span class="demo">${t('demo')}</span>` : ''}</p><div class="who"><button class="btn" data-u="${esc(key(p))}">${esc(w.name)}</button>${instaLink(w.insta)}</div><p class="err" role="alert"></p>
@@ -73,7 +82,7 @@ const V = {
   in(s, sh, page) {
     const l = D.demo.length ? [...D.pins, ...D.demo].slice(0, 13) : D.pins.slice(0, 13), at = [[4, 5, -8], [36, -4, 5], [68, 6, -4], [16, 36, 6], [50, 33, -6], [82, 38, 7], [-4, 62, 4], [32, 66, -5], [64, 63, 6], [90, 70, -7]];
     page(`<div class="in"><div class="wall" aria-hidden="true">${l.slice(0, 10).map((p, i) => `<div class="st" style="left:${at[i][0]}%;top:${at[i][1]}%;transform:rotate(${at[i][2]}deg)"><span><img src="${esc(small(p))}" alt=""></span></div>`).join('')}</div><div class="strip"></div><div class="bd"><h1>StreetEye</h1><p>${t('slog')}</p><p class="err" role="alert">${s.e ? t('e_' + s.e) : D.ready ? '' : t('e_off')}</p>${D.ready ? `<a class="btn g" href="/auth/google">${I.g}${t('goog')}</a><small>${t('drv')}</small>` : `<button class="btn g" disabled>${I.g}${t('goog')}</button>`}<button class="lk" data-look>${t('look')}</button></div></div>`);
-    $('[data-look]').onclick = () => { mem.set('seen', 1); open(null, true); };
+    $('[data-look]').onclick = () => { open(null, true); };
   },
   shoot(s, sh) { sh.innerHTML = head(t('newP')) + `<div class="pg"><button class="btn red" data-f="cam">${I.cam.replace('<svg', '<svg width="26" fill="none" stroke="#fff" stroke-width="2"')}${t('cam')}</button><button class="btn line" data-f="gal">${t('gal')}</button></div>`; sh.querySelectorAll('[data-f]').forEach(b => b.onclick = () => file(b.dataset.f === 'cam')); },
   new(s, sh, page) { compose(page); },
@@ -122,7 +131,7 @@ function compose(page) {
       if (!d.file) { b.textContent = t('up'); pr.hidden = false; const p = await post('/api/pass'); d.file = await send(d, p, x => pr.value = x); } // kept if the next step has to be tried again
       const bytes = new Uint8Array(await d.stamp.arrayBuffer()); let s = ''; for (const c of bytes) s += String.fromCharCode(c);
       const r = await post('/api/pins', { ...o, file: d.file, lat: d.at[0], lng: d.at[1], taken: d.taken, w: d.w, h: d.h, stamp: btoa(s) });
-      D.pins.unshift(r.pin); D.users[D.me.id] = { name: D.me.name, insta: D.me.insta }; URL.revokeObjectURL(d.src); draft = null; open(null, true); map.setView([r.pin.lat, r.pin.lng], Math.max(map.getZoom(), 17)); draw(); toast(t('pinned'));
+      D.pins.unshift(r.pin); D.users[D.me.id] = { name: D.me.name, insta: D.me.insta }; URL.revokeObjectURL(d.src); draft = null; F.cc = F.city = ''; open({ v: 'map' }, true); map.setView([r.pin.lat, r.pin.lng], Math.max(map.getZoom(), 17)); draw(); toast(t('pinned'));
     } catch (x) { er.textContent = x.message; b.textContent = t('put'); b.disabled = false; pr.hidden = true; if (x.code === 'google-again' || x.code === 'login') er.innerHTML = `${esc(x.message)} <a href="/auth/google">${t('goog')}</a>`; }
   };
 }
@@ -136,20 +145,23 @@ function send(d, p, tick) { // straight from the phone to the person's own Drive
 
 /* ---------- start ---------- */
 function chrome() {
-  document.documentElement.lang = L10; $('#top').innerHTML = `<button class="logo" data-go="map">${I.eye}StreetEye</button><button class="rnd" data-lang aria-label="${L10 === 'vi' ? 'English' : 'Tiếng Việt'}">${L10 === 'vi' ? 'EN' : 'VI'}</button><button class="rnd" data-near aria-label="${t('near')}">${I.near}</button>`;
-  $('#bar').innerHTML = `<button data-go="map" aria-current>${I.map}${t('map')}</button><button class="cam" aria-label="${t('cam')}">${I.cam}</button><button data-go="me">${I.me}${t('me')}</button>`;
+  document.documentElement.lang = L10; $('#top').innerHTML = `<button class="logo" data-go="home">${I.eye}StreetEye</button><form id="find" role="search"><input type="search" role="combobox" aria-autocomplete="list" aria-controls="hits" aria-expanded="false" autocomplete="off" enterkeyhint="search" maxlength="60" placeholder="${t('find')}" aria-label="${t('find')}"><button aria-label="${t('go')}">${I.find}</button><ul id="hits" role="listbox" aria-label="${t('go')}" hidden></ul></form><button class="rnd" data-lang aria-label="${L10 === 'vi' ? 'English' : 'Tiếng Việt'}">${L10 === 'vi' ? 'EN' : 'VI'}</button><button class="login" data-go="me">${esc(D.me ? D.me.name : t('login'))}</button>`; H.search();
+  $('#mapbox').querySelectorAll('.on').forEach(e => e.remove()); $('#mapbox').insertAdjacentHTML('beforeend', `<button class="rnd on near" data-near aria-label="${t('near')}">${I.near}</button><button class="btn on bigm" data-go="map">${t('bigM')}</button>`); foot();
+}
+function foot() {
+  $('#bar').innerHTML = `${full() ? `<button data-go="home">${I.home}${t('homeB')}</button>` : `<button data-go="map">${I.map}${t('map')}</button>`}<button class="cam" aria-label="${t('cam')}">${I.cam}</button><button data-go="me" ${last?.v === 'me' ? 'aria-current' : ''}>${I.me}${t('me')}</button>`;
 }
 document.addEventListener('click', async e => {
   const c = s => e.target.closest(s); let x;
   if (c('[data-x]')) back(); else if ((x = c('button[data-p]'))) open({ v: 'photo', id: x.dataset.p }); else if ((x = c('[data-u]'))) open({ v: 'person', who: x.dataset.u });
   else if (c('[data-lang]')) { L10 = L10 === 'vi' ? 'en' : 'vi'; mem.set('lang', L10); chrome(); draw(); show(last); }
   else if (c('[data-near]')) { const p = await near(); p ? map.setView(p, 16) : toast(t('noGeo')); }
-  else if (c('.cam')) open({ v: D.me ? 'shoot' : 'in' }); else if ((x = c('[data-go]'))) open(x.dataset.go === 'me' ? { v: D.me ? 'me' : 'in' } : null);
+  else if (c('.cam,.cam2')) open({ v: D.me ? 'shoot' : 'in' }); else if ((x = c('[data-go]'))) open(x.dataset.go === 'me' ? { v: D.me ? 'me' : 'in' } : x.dataset.go === 'map' ? { v: 'map' } : null);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && last) back(); });
-async function load() { const r = await fetch('/api/map'); if (!r.ok) throw 0; D = await r.json(); draw(); }
+async function load() { const r = await fetch('/api/map'); if (!r.ok) throw 0; D = await r.json(); draw(); $('.login').textContent = D.me ? D.me.name : t('login'); }
 chrome();
 try { await load(); } catch { toast(t('net')); }
-{ const m = location.pathname.match(/^\/(p|u)\/(.+)$/), e = Q.get('e'); const s = m ? (m[1] === 'p' ? { v: 'photo', id: m[2] } : { v: 'person', who: m[2] }) : Q.get('hello') && D.me ? { v: 'hello' } : e && T['e_' + e] ? { v: 'in', e } : !D.me && !mem.get('seen') ? { v: 'in' } : null; history.replaceState(null, '', '/'); if (s) open(s); }
+{ const m = location.pathname.match(/^\/(p|u)\/(.+)$/), e = Q.get('e'); const s = m ? (m[1] === 'p' ? { v: 'photo', id: m[2] } : { v: 'person', who: m[2] }) : Q.get('hello') && D.me ? { v: 'hello' } : e && T['e_' + e] ? { v: 'in', e } : location.pathname === '/map' ? { v: 'map' } : null; history.replaceState(null, '', '/'); if (s) open(s); }
 addEventListener('focus', () => { if (!last) load().catch(() => {}); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

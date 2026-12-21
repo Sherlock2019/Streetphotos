@@ -18,7 +18,8 @@ The first column is what such assistants usually answer, not a measured test.
 
 An installable phone app. Every photo is a **stamp** on an OpenStreetMap map.
 
-- **Map**: stamps close together become a pile. Tap a pile to see who took what, tap a name to see that person's stamps, tap a stamp to open the full photo with its author, Instagram, date and directions.
+- **Home page**: a carousel of the latest photos, a search bar (cities worldwide, photo titles, authors), country and city filters, a photo wall and the map. Anyone can look; a Log in button is always at the top.
+- **Map** (`/map`): stamps close together become a pile. Tap a pile to see who took what, tap a name to see that person's stamps, tap a stamp to open the full photo with its author, Instagram, date and directions.
 - **Camera button**: take or choose a picture, check the place, agree to share, done.
 - **Me**: my stamps, my name and Instagram, stop sharing a photo, delete my account.
 - **Organiser** (`/admin`): Google sign-in codes, reported photos, demo photos.
@@ -36,6 +37,7 @@ It is not a photo store: the full photos stay in each person's own Google Drive.
 - **A new photo**: the phone redraws it (up to 4096 pixels, hidden GPS data removed), sends it straight to the person's Drive, in a folder named StreetEye; the server checks that the file is theirs, opens it to "anyone with the link", and stores the place, the link and a 240 × 280 stamp.
 - **Why Drive and not Google Photos**: since 31 March 2025 the Google Photos interface no longer lets apps share photos ([Google's notice](https://developers.google.com/photos/support/updates)).
 - **Safety**: consent box, "show only the area" (the exact place is then never stored), report button, hidden after three reports, removing a photo closes its sharing.
+- **Cities**: `public/places.txt`, 31,838 cities from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Search and filters run on our server, so nothing a visitor types goes to another company. Streets and addresses are not searchable. A photo belongs to the biggest nearby city.
 - **Tests**: `node test.mjs` runs the server against a pretend Google (`fake-google.mjs`).
 - **Limits**: a real Google account has not been tried until the organiser enters the codes; showing the full photo relies on Google's public image address for shared files, which Google does not promise to keep; the map loads the latest 5,000 photos; OpenStreetMap's free tiles are for light use.
 - **Demo photos**: from Wikimedia Commons, authors and licences in `public/demo/demo.json` and on each photo.
@@ -54,7 +56,7 @@ cd Streetphotos
 
 Then open `/admin` and follow the steps there to switch on Google sign-in.
 
-**Online copy:** https://streeteye.15-237-116-247.sslip.io. Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so it never goes offline.
+**Online copy:** https://streetphotomap.15-237-116-247.sslip.io (the first address, `streeteye.…`, leads there). Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so it never goes offline.
 
 Investors: *amount and use of funds to be defined.*
 
