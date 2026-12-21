@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, sub TEXT UNIQUE NOT NULL, 
 CREATE TABLE IF NOT EXISTS pins(id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, file TEXT NOT NULL UNIQUE, lat REAL NOT NULL, lng REAL NOT NULL, area INTEGER NOT NULL, title TEXT NOT NULL, taken TEXT NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, stamp BLOB NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS pins_user ON pins(user);
 CREATE TABLE IF NOT EXISTS reports(pin TEXT NOT NULL REFERENCES pins(id) ON DELETE CASCADE, who TEXT NOT NULL, why TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(pin, who));
+CREATE TABLE IF NOT EXISTS profiles(user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, bio TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', path INTEGER NOT NULL DEFAULT 0, pic BLOB, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS times(pin TEXT PRIMARY KEY REFERENCES pins(id) ON DELETE CASCADE, ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);`);
 fs.chmodSync(path.join(DATA, 'streeteye.db'), 0o600);
 const one = (q, ...a) => db.prepare(q).get(...a), all = (q, ...a) => db.prepare(q).all(...a), run = (q, ...a) => db.prepare(q).run(...a);
@@ -92,13 +94,18 @@ async function folder(u, tok) {
 async function unshare(tok, file) { const r = await drive(tok, `files/${file}/permissions/anyoneWithLink`, { method: 'DELETE' }); return r.ok || r.status === 404; }
 
 const pinRow = p => ({ id: p.id, user: p.user, file: p.file, lat: p.lat, lng: p.lng, area: !!p.area, title: p.title, taken: p.taken, w: p.w, h: p.h, ...whereIs(p.lat, p.lng) });
-const COLS = 'id,user,file,lat,lng,area,title,taken,w,h', meView = u => u ? { id: u.id, name: u.name, insta: u.insta } : null;
+const COLS = 'id,user,file,lat,lng,area,title,taken,w,h';
+const PEOPLE = "SELECT u.id, u.name, u.insta, coalesce(p.bio,'') bio, coalesce(p.city,'') city, coalesce(p.path,0) path, CASE WHEN p.pic IS NULL THEN '' ELSE p.at END pic, p.user IS NOT NULL made FROM users u LEFT JOIN profiles p ON p.user=u.id";
+const face = u => ({ name: u.name, insta: u.insta, bio: u.bio, city: u.city, path: !!u.path, pic: u.pic }), meView = u => { const r = u && one(PEOPLE + ' WHERE u.id=?', u.id); return r ? { id: r.id, ...face(r) } : null; };
+// the hour of a photo is public only when its author shares the walking path, and never for "area only" photos
+const times = () => new Map(all('SELECT t.pin, t.ts FROM times t JOIN pins p ON p.id=t.pin JOIN profiles f ON f.user=p.user WHERE f.path=1 AND p.area=0').map(t => [t.pin, t.ts]));
 
 const api = {
   'GET /api/health': () => ({ ok: true }),
   'GET /api/map': req => {
-    const pins = all(`SELECT ${COLS} FROM pins WHERE hidden=0 ORDER BY at DESC LIMIT 5000`).map(pinRow), demo = setting('demo') !== 'off', ids = new Set(pins.map(p => p.user));
-    return { me: meView(me(req)), ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all('SELECT id,name,insta FROM users').filter(u => ids.has(u.id)).map(u => [u.id, { name: u.name, insta: u.insta }])), demo: demo ? DEMO.map(d => ({ ...d, ...whereIs(d.lat, d.lng) })) : [] };
+    const pins = all(`SELECT ${COLS} FROM pins WHERE hidden=0 ORDER BY at DESC LIMIT 5000`).map(pinRow), ts = times(), demo = setting('demo') !== 'off', ids = new Set(pins.map(p => p.user));
+    for (const p of pins) if (ts.has(p.id)) p.ts = ts.get(p.id);
+    return { me: meView(me(req)), ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all(PEOPLE).filter(u => ids.has(u.id) || u.made).map(u => [u.id, face(u)])), demo: demo ? DEMO.map(d => ({ ...d, ...whereIs(d.lat, d.lng) })) : [] };
   },
   'GET /api/places': (req, ip) => { slow('s' + ip, 120, 6e4); return { places: findCity(text(new URL(req.url, 'http://x').searchParams.get('q'), 60)) }; },
   // the phone sends the photo straight to the person's Drive with this pass; it never comes here
@@ -112,13 +119,20 @@ const api = {
     const tok = await access(u), f = await drive(tok, `files/${file}?fields=id,mimeType,ownedByMe`); if (!f.ok || !f.j.ownedByMe || !/^image\//.test(f.j.mimeType)) throw new Bad('invalid:file');
     const s = await drive(tok, `files/${file}/permissions?fields=id`, { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) }); if (!s.ok) { console.error('share', s.status, s.j.error?.message); throw new Bad('google-share', 502); }
     const p = id(); try { run('INSERT INTO pins VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?)', p, u.id, file, lat, lng, +area, text(b.title, 80), taken, w, h, stamp, now()); } catch { throw new Bad('invalid:file'); }
-    return { ok: true, pin: pinRow(one(`SELECT ${COLS} FROM pins WHERE id=?`, p)) };
+    run('INSERT INTO times VALUES(?,?)', p, Math.round(typeof b.ts === 'number' && b.ts > 9e11 && b.ts < Date.now() + 864e5 ? b.ts : Date.now()));
+    const ts = times().get(p); return { ok: true, pin: { ...pinRow(one(`SELECT ${COLS} FROM pins WHERE id=?`, p)), ...(ts ? { ts } : {}) } };
   },
   'POST /api/pins/delete': async req => {
     const u = need(req), b = await body(req), p = one('SELECT id,file FROM pins WHERE id=? AND user=?', String(b.id), u.id); if (!p) throw new Bad('not-found', 404);
     let closed = false; try { closed = await unshare(await access(u), p.file); } catch {} run('DELETE FROM pins WHERE id=?', p.id); return { ok: true, closed };
   },
-  'POST /api/me': async req => { const u = need(req), b = await body(req), name = text(b.name, 60); if (!name) throw new Bad('missing:name'); run('UPDATE users SET name=?, insta=? WHERE id=?', name, insta(b.insta), u.id); return { me: meView(one('SELECT * FROM users WHERE id=?', u.id)) }; },
+  'POST /api/me': async req => {
+    const u = need(req), b = await body(req), name = text(b.name, 60), ig = insta(b.insta); if (!name) throw new Bad('missing:name'); slow('m' + u.id, 60, 36e5);
+    let pic; if (b.pic) { pic = Buffer.from(String(b.pic), 'base64'); if (pic.length < 100 || pic.length > 6e4 || pic[0] !== 0xff || pic[1] !== 0xd8) throw new Bad('invalid:pic'); }
+    run('UPDATE users SET name=?, insta=? WHERE id=?', name, ig, u.id);
+    run('INSERT INTO profiles(user,bio,city,path,at) VALUES(?,?,?,?,?) ON CONFLICT(user) DO UPDATE SET bio=excluded.bio, city=excluded.city, path=excluded.path', u.id, text(b.bio, 300), text(b.city, 60), b.path === true ? 1 : 0, now()); if (pic) run('UPDATE profiles SET pic=?, at=? WHERE user=?', pic, now(), u.id);
+    return { me: meView(u) };
+  },
   'POST /api/me/delete': async req => {
     const u = need(req); await body(req); let closed = true;
     try { const tok = await access(u); for (const p of all('SELECT file FROM pins WHERE user=?', u.id)) closed = await unshare(tok, p.file) && closed; await ask(G.revoke, form({ token: unlock(u.refresh) })); } catch { closed = false; }
@@ -175,6 +189,8 @@ http.createServer(async (req, res) => {
     if (p === '/auth/google' || p === '/auth/back') return await signIn(req, res, u, ip);
     let m = p.match(/^\/s\/([0-9a-f]{16})\.jpg$/);
     if (m) { const s = one('SELECT stamp FROM pins WHERE id=? AND (hidden=0 OR ?)', m[1], +isAdmin(req)); if (!s) throw new Bad('not-found', 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400', ...HEAD }); return res.end(s.stamp); }
+    m = p.match(/^\/a\/([0-9a-f]{16})\.jpg$/);
+    if (m) { const s = one('SELECT pic FROM profiles WHERE user=? AND pic IS NOT NULL', m[1]); if (!s) throw new Bad('not-found', 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400', ...HEAD }); return res.end(s.pic); }
     if (p === '/' || p === '/map' || (m = p.match(/^\/(p|u)\/([\w-]{1,40})$/))) { // a shared link shows the stamp in chats
       let h = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); const x = m?.[1] === 'p' && one('SELECT p.id,p.title,u.name FROM pins p JOIN users u ON u.id=p.user WHERE p.id=? AND hidden=0', m[2]);
       if (x) h = h.replace(/<title>.*?<\/title>/, () => `<title>${esc(x.title || 'StreetEye')}, ${esc(x.name)}</title>`).replace(/(og:title" content=")[^"]*/, (_, a) => a + esc(`${x.title || 'Street photo'}, ${x.name}`)).replace(/(og:image" content=")[^"]*/, (_, a) => `${a}${SITE}/s/${x.id}.jpg`); else h = h.replace(/(og:image" content=")/, (_, a) => a + SITE);

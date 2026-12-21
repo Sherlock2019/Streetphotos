@@ -1,7 +1,11 @@
 // The home page: search, carousel of the latest photos, country and city filters, photo wall. The map itself is drawn in app.js.
 const $ = (s, e = document) => e.querySelector(s), still = matchMedia('(prefers-reduced-motion:reduce)');
-export const F = { cc: '', city: '' }; // what the visitor filters on
-export const match = p => (!F.cc || p.cc === F.cc) && (!F.city || p.city === F.city);
+export const F = { cc: '', city: '', who: '', since: 0 }, ALL = { cc: '', city: '', who: '', since: 0 }; // what the visitor filters on
+const key = p => p.demo ? 'demo:' + p.by : p.user, when = p => p.ts || (p.taken ? Date.parse(p.taken + 'T23:59') : 0);
+export const match = p => (!F.cc || p.cc === F.cc) && (!F.city || p.city === F.city) && (!F.who || key(p) === F.who) && (!F.since || when(p) > Date.now() - F.since * 36e5);
+export function walks(l) { // the photos of one person in the order they were taken; a break of 12 hours starts another walk
+  const r = []; for (const p of l.filter(p => p.ts).sort((a, b) => a.ts - b.ts)) { const w = r.at(-1); w && p.ts - w.at(-1).ts < 432e5 ? w.push(p) : r.push([p]); } return r.filter(w => w.length > 1);
+}
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 const ARROW = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`, PREV = ARROW('m15 5-7 7 7 7'), NEXT = ARROW('m9 5 7 7-7 7'), STOP = ARROW('M8 5v14M16 5v14'), PLAY = ARROW('M8 5v14l11-7z');
 
@@ -34,10 +38,11 @@ export function home(x) { // x: what app.js shares
 
   /* ---------- country and city ---------- */
   function filters() {
-    const all = x.pins(), n = (l, k) => l.reduce((m, p) => p[k] ? m.set(p[k], (m.get(p[k]) || 0) + 1) : m, new Map()), name = new Intl.Collator(x.lang()), cs = [...n(all, 'cc')].sort((a, b) => name.compare(land(a[0]), land(b[0]))), ts = [...n(all.filter(p => !F.cc || p.cc === F.cc), 'city')].sort((a, b) => name.compare(a[0], b[0])), seen = all.filter(match).length;
+    const all = x.pins(), n = (l, k) => l.reduce((m, p) => p[k] ? m.set(p[k], (m.get(p[k]) || 0) + 1) : m, new Map()), name = new Intl.Collator(x.lang()), cs = [...n(all, 'cc')].sort((a, b) => name.compare(land(a[0]), land(b[0]))), ts = [...n(all.filter(p => !F.cc || p.cc === F.cc), 'city')].sort((a, b) => name.compare(a[0], b[0])), shown = all.filter(match), seen = shown.length, ps = [...n(all.filter(p => (!F.cc || p.cc === F.cc) && (!F.city || p.city === F.city)).map(p => ({ k: key(p) })), 'k')].map(([k, c]) => [k, who(all.find(p => key(p) === k)).name, c]).sort((a, b) => name.compare(a[1], b[1])); if (F.who && !ps.some(p => p[0] === F.who)) { const u = x.users()[F.who]; if (u) ps.unshift([F.who, u.name, 0]); }
+    const ws = F.who ? walks(shown) : [], km = ws.reduce((a, w) => a + w.reduce((s, p, i) => i ? s + map.distance([w[i - 1].lat, w[i - 1].lng], [p.lat, p.lng]) : 0, 0), 0) / 1000;
     const opt = (v, s, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(s)}</option>`;
-    $('#filters').innerHTML = `<label>${t('country')}<select name="cc">${opt('', t('allC'), !F.cc)}${cs.map(([c, k]) => opt(c, `${land(c)} (${k})`, c === F.cc)).join('')}</select></label><label>${t('city')}<select name="city">${opt('', t('allT'), !F.city)}${ts.map(([c, k]) => opt(c, `${c} (${k})`, c === F.city)).join('')}</select></label><p role="status">${x.count(seen)}</p>${F.cc || F.city ? `<button class="lk" data-clear>${t('clear')}</button>` : ''}`;
-    $('[name=cc]').onchange = e => set({ cc: e.target.value, city: '' }, 'cc'); $('[name=city]').onchange = e => { const c = e.target.value; set({ cc: F.cc || (c && all.find(p => p.city === c).cc) || '', city: c }, 'city'); }; if ($('[data-clear]')) $('[data-clear]').onclick = () => set({ cc: '', city: '' }, 'cc');
+    $('#filters').innerHTML = `<label>${t('country')}<select name="cc">${opt('', t('allC'), !F.cc)}${cs.map(([c, k]) => opt(c, `${land(c)} (${k})`, c === F.cc)).join('')}</select></label><label>${t('city')}<select name="city">${opt('', t('allT'), !F.city)}${ts.map(([c, k]) => opt(c, `${c} (${k})`, c === F.city)).join('')}</select></label><label>${t('photog')}<select name="who">${opt('', t('allP'), !F.who)}${ps.map(([k, s, c]) => opt(k, `${s} (${c})`, k === F.who)).join('')}</select></label><label>${t('period')}<select name="since">${[[0, 'ever'], [24, 'd1'], [168, 'd7'], [720, 'd30']].map(([h, k]) => opt(h, t(k), h === F.since)).join('')}</select></label><p role="status">${x.count(seen)}${F.who ? `<small>${ws.length ? t('walk', { k: new Intl.NumberFormat(x.lang(), { maximumFractionDigits: 1 }).format(km) }) : t('noWalk')}</small>` : ''}</p>${F.cc || F.city || F.who || F.since ? `<button class="lk" data-clear>${t('clear')}</button>` : ''}`;
+    $('[name=cc]').onchange = e => set({ cc: e.target.value, city: '' }, 'cc'); $('[name=city]').onchange = e => { const c = e.target.value; set({ cc: F.cc || (c && all.find(p => p.city === c).cc) || '', city: c }, 'city'); }; if ($('[data-clear]')) $('[data-clear]').onclick = () => set(ALL, 'cc'); $('[name=who]').onchange = e => set({ who: e.target.value }, 'who'); $('[name=since]').onchange = e => set({ since: +e.target.value }, 'since');
   }
   function set(o, focus) { Object.assign(F, o); wallN = WALL; x.draw(); fit(); if (focus) $('#find input').value = ''; if (focus) $(`#filters [name=${focus}]`)?.focus({ preventScroll: true }); }
   const fit = () => { const l = x.pins().filter(match); if (l.length) map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lng])).pad(.15), { maxZoom: 15 }); };
@@ -48,6 +53,12 @@ export function home(x) { // x: what app.js shares
     if ($('.more', w)) $('.more', w).onclick = () => { wallN += WALL; wall(); };
   }
 
+  /* ---------- photographers ---------- */
+  function people() {
+    const l = Object.entries(x.users()).map(([id, u]) => ({ id, ...u, n: x.pins().filter(p => p.user === id).length })).sort((a, b) => b.n - a.n).slice(0, 24);
+    $('#people').innerHTML = `<div class="ph1"><h2>${t('people')}</h2>${x.me() ? '' : `<button class="btn line" data-go="me">${t('mkP')}</button>`}</div>` + (l.length ? `<div class="cards">${l.map(u => `<div class="pc"><button data-u="${esc(u.id)}">${x.face(u.id)}<b>${esc(u.name)}</b><small>${esc([u.city, x.count(u.n)].filter(Boolean).join(', '))}</small></button>${x.insta(u.insta)}</div>`).join('')}</div>` : `<p>${t('noP')}</p>`);
+  }
+
   /* ---------- search ---------- */
   function search() {
     const f = $('#find'), i = $('input', f), ul = $('ul', f); let hits = [], on = -1, turn = 0, wait;
@@ -55,13 +66,13 @@ export function home(x) { // x: what app.js shares
     const paint = () => { ul.innerHTML = hits.length ? hits.map((h, n) => `<li role="option" id="h${n}" aria-selected="${n === on}" data-h="${n}"><b>${esc(h.name)}</b><span>${esc(h.sub)}</span></li>`).join('') : `<li class="no">${t('noHit')}</li>`; ul.hidden = false; i.setAttribute('aria-expanded', 'true'); on < 0 ? i.removeAttribute('aria-activedescendant') : i.setAttribute('aria-activedescendant', 'h' + on); };
     async function look() {
       const q = i.value.trim(), k = ++turn; if (q.length < 2) { hits = []; return close(); } const fq = fold(q), all = x.pins();
-      const mine = all.filter(p => fold(p.title).includes(fq) || fold(who(p).name).includes(fq)).slice(0, 4).map(p => ({ name: p.title || who(p).name, sub: t('by', { n: who(p).name }), pin: p }));
+      const folk = Object.entries(x.users()).filter(([, u]) => fold(u.name).includes(fq) || fold(u.insta).includes(fq)).slice(0, 3).map(([id, u]) => ({ name: u.name, sub: t('photog'), person: id })), mine = all.filter(p => fold(p.title).includes(fq) || fold(who(p).name).includes(fq)).slice(0, 4).map(p => ({ name: p.title || who(p).name, sub: t('by', { n: who(p).name }), pin: p }));
       let places = []; try { places = (await (await fetch('/api/places?q=' + encodeURIComponent(q))).json()).places || []; } catch {} if (k !== turn) return;
-      hits = [...places.map(p => { const n = all.filter(a => a.cc === p.cc && a.city === p.name).length; return { name: p.name, sub: land(p.cc) + (n ? `, ${x.count(n)}` : ''), place: p, n }; }), ...mine]; on = -1; paint();
+      hits = [...places.map(p => { const n = all.filter(a => a.cc === p.cc && a.city === p.name).length; return { name: p.name, sub: land(p.cc) + (n ? `, ${x.count(n)}` : ''), place: p, n }; }), ...folk, ...mine]; on = -1; paint();
     }
     function pick(h) {
-      if (!h) return; close(); i.blur(); if (h.pin) return open({ v: 'photo', id: h.pin.id }); i.value = h.name;
-      if (h.n) set({ cc: h.place.cc, city: h.place.name }); else { set({ cc: '', city: '' }); map.setView([h.place.lat, h.place.lng], 12); toast(t('nobody', { n: h.name })); }
+      if (!h) return; close(); i.blur(); if (h.pin) return open({ v: 'photo', id: h.pin.id }); if (h.person) return open({ v: 'person', who: h.person }); i.value = h.name;
+      if (h.n) set({ ...ALL, cc: h.place.cc, city: h.place.name }); else { set(ALL); map.setView([h.place.lat, h.place.lng], 12); toast(t('nobody', { n: h.name })); }
       if (x.last()) open(x.full() ? { v: 'map' } : null); if (!x.full()) $('#split').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
     }
     i.oninput = () => { clearTimeout(wait); wait = setTimeout(look, 160); }; i.onfocus = () => hits.length && i.value && paint(); i.onblur = () => setTimeout(close, 150);
@@ -72,10 +83,10 @@ export function home(x) { // x: what app.js shares
 
   // drawn again only when something changed, so the carousel does not jump back
   function render() {
-    const s = [x.lang(), x.me()?.id, x.state()].join('#'), k = s + F.cc + '#' + F.city + '#' + wallN; if (k === sig) return; const fresh = !sig.startsWith(s); sig = k;
-    if (F.city && !x.pins().some(match)) Object.assign(F, { cc: '', city: '' });
-    if (fresh) { $('#hello').innerHTML = `<h1>${t('slog')}</h1><button class="btn red cam2">${t('cam')}</button>`; $('#foot').innerHTML = `<p>${t('geo')}</p>`; reel(); } filters(); wall();
+    const s = [x.lang(), x.me()?.id, x.state()].join('#'), k = s + JSON.stringify(F) + wallN; if (k === sig) return; const fresh = !sig.startsWith(s); sig = k;
+    if (F.city && !F.who && !F.since && !x.pins().some(match)) Object.assign(F, { cc: '', city: '' });
+    if (fresh) { $('#hello').innerHTML = `<h1>${t('slog')}</h1><button class="btn red cam2">${t('cam')}</button>`; $('#foot').innerHTML = `<p>${t('geo')}</p>`; reel(); people(); } filters(); wall();
   }
   document.addEventListener('error', e => { const i = e.target; if (i.dataset?.s && i.getAttribute('src') !== i.dataset.s) i.src = i.dataset.s; }, true);
-  return { render, search };
+  return { render, search, set };
 }

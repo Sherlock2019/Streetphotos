@@ -20,6 +20,7 @@ An installable phone app. Every photo is a **stamp** on an OpenStreetMap map.
 
 - **Home page**: a carousel of the latest photos, a search bar (cities worldwide, photo titles, authors), country and city filters, a photo wall and the map. Anyone can look; a Log in button is always at the top.
 - **Map** (`/map`): stamps close together become a pile. Tap a pile to see who took what, tap a name to see that person's stamps, tap a stamp to open the full photo with its author, Instagram, date and directions.
+- **Photographers**: each one makes a public profile (picture, city, a few words, Instagram); visitors follow them on Instagram, filter the photos by photographer and period (24 hours, week, month), and see the **walking path**, a line between their photos in the order they were taken. The path is off until the photographer switches it on, it never includes "area only" photos, and the app does not follow anyone's GPS.
 - **Camera button**: take or choose a picture, check the place, agree to share, done.
 - **Me**: my stamps, my name and Instagram, stop sharing a photo, delete my account.
 - **Organiser** (`/admin`): Google sign-in codes, reported photos, demo photos.
