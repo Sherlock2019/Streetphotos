@@ -3,3 +3,4 @@ data/
 .server.pid
 node_modules/
 .env*
+server.log

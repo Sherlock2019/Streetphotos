@@ -7,13 +7,13 @@ H=streeteye.15-237-116-247.sslip.io
 SSH="$HOME/mamaboon.sh"
 
 if [ "${1:-}" != rollback ]; then
-  node --check server.mjs
+  node test.mjs
   tar -czf - server.mjs public | $SSH 'cat > /tmp/streeteye-new.tgz'
 fi
 
 $SSH "sudo bash -s -- '$H' '${1:-deploy}'" <<'REMOTE'
 set -euo pipefail
-H=$1; MODE=$2; APP=/opt/streeteye; ACME=/var/www/streeteye
+H=$1; MODE=$2; APP=/opt/streeteye; DATA=/var/lib/streeteye; BK=/var/backups/streeteye; ACME=/var/www/streeteye
 UP=/etc/nginx/streeteye.port; SITE=/etc/nginx/sites-available/streeteye
 ok() { for _ in $(seq 40); do curl -m 2 -fsS "http://127.0.0.1:$1/api/health" >/dev/null 2>&1 && return 0; sleep 0.25; done; return 1; }
 test_nginx() { nginx -t 2>/tmp/streeteye-nginx.log || { cat /tmp/streeteye-nginx.log; return 1; }; }
@@ -31,20 +31,27 @@ fi
 # first install: never take a port that another program uses
 if [ -z "$CUR" ] && ss -ltnH | grep -qE ':441[12] '; then echo "Port 4411 or 4412 is already used."; exit 1; fi
 install -d -m 755 $APP $ACME
+id streeteyeapp >/dev/null 2>&1 || useradd --system --home-dir $DATA --shell /usr/sbin/nologin streeteyeapp
+install -d -m 700 -o streeteyeapp -g streeteyeapp $DATA; install -d -m 700 $BK
+if [ -f $DATA/streeteye.db ]; then # a clean copy of the data before every new version, the last 14 are kept
+  rm -f $DATA/copy.db; runuser -u streeteyeapp -- /usr/bin/node --disable-warning=ExperimentalWarning -e "new (require('node:sqlite').DatabaseSync)('$DATA/streeteye.db').exec(\"VACUUM INTO '$DATA/copy.db'\")"
+  tar -C $DATA -czf $BK/$(date +%Y%m%d-%H%M%S).tgz copy.db key admin.json; rm $DATA/copy.db; ls -1t $BK/*.tgz | tail -n +15 | xargs -r rm --
+fi
 cat > /etc/systemd/system/streeteye@.service <<U
 [Unit]
 Description=StreetEye photo map, port %i
 After=network.target
 [Service]
-DynamicUser=yes
+User=streeteyeapp
 WorkingDirectory=$APP/%i
-Environment=PORT=%i HOST=127.0.0.1
-ExecStart=/usr/bin/node server.mjs
+Environment=PORT=%i HOST=127.0.0.1 DATA_DIR=$DATA SITE_URL=https://$H
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.mjs
 Restart=on-failure
 Nice=5
 MemoryMax=200M
 NoNewPrivileges=yes
 ProtectSystem=strict
+ReadWritePaths=$DATA
 ProtectHome=yes
 PrivateTmp=yes
 [Install]

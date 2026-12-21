@@ -1,34 +1,49 @@
-# Saigon Photo Shoot, the photo-map app
+# StreetEye, the street photo map
 
-Repository: `Streetphotos` (local folder `StreetEye`). This is a starter: a page and the plan. The map is not built yet. The event website is in [saigonphotoshoot](https://github.com/Sherlock2019/saigonphotoshoot).
+Take a picture, pin it where you took it, sign it with your name. Repository: `Streetphotos` (local folder `StreetEye`). Sister project of [Saigon Photo Shoot](https://github.com/Sherlock2019/saigonphotoshoot).
 
 ## WHY
 
-A beautiful street photo loses its place as soon as it is posted: social apps show it for a day, and the next photographer cannot find the spot.
+A beautiful street photo loses its place as soon as it is posted: social apps show it for a day, and the next photographer cannot find the spot. A photo website also has to store everybody's pictures, which soon fills its disk.
 
-| Same request: "Where can I take a photo like this in Saigon?" | General AI assistant | This app (planned) |
+| Same request: "Where can I take a photo like this in Saigon?" | General AI assistant | StreetEye |
 |---|---|---|
 | Answer | Famous places from its training | Real pictures pinned where they were taken |
-| Author | Unknown | Named, with a link to the profile |
+| Author | Unknown | Named, with a link to their Instagram |
 | Up to date | Not guaranteed | Date shown on each picture |
 
-The app column describes the plan, not a working feature.
+The first column is what such assistants usually answer, not a measured test.
 
 ## WHAT
 
-A phone app to take or choose a picture, pin it on a map of Vietnam and credit its author. Today the repository holds a starter page, [the plan](docs/PLAN.md) and a small server.
+An installable phone app. Every photo is a **stamp** on an OpenStreetMap map.
+
+- **Map**: stamps close together become a pile. Tap a pile to see who took what, tap a name to see that person's stamps, tap a stamp to open the full photo with its author, Instagram, date and directions.
+- **Camera button**: take or choose a picture, check the place, agree to share, done.
+- **Me**: my stamps, my name and Instagram, stop sharing a photo, delete my account.
+- **Organiser** (`/admin`): Google sign-in codes, reported photos, demo photos.
+
+It is not a photo store: the full photos stay in each person's own Google Drive.
 
 ## SO WHAT
 
-*Draft.* Photographers get found, visitors find places to shoot, and the event website gains members and venues.
+*Draft.* Photographers get found, visitors find places to shoot, the event website gains members and venues, and the running cost stays low because the photos are not stored here: about 15 KB per photo.
 
 ## HOW
 
-`server.mjs` (Node.js, no dependencies) serves `public/`. The scale-up plan is in [docs/PLAN.md](docs/PLAN.md).
+- `server.mjs`: Node.js, no dependencies, SQLite in `data/`. `public/`: the app, without a build step.
+- **Sign-in**: Google, with the narrow `drive.file` permission: the app sees only the files it creates. The long-lived key Google gives is stored encrypted.
+- **A new photo**: the phone redraws it (up to 4096 pixels, hidden GPS data removed), sends it straight to the person's Drive, in a folder named StreetEye; the server checks that the file is theirs, opens it to "anyone with the link", and stores the place, the link and a 240 × 280 stamp.
+- **Why Drive and not Google Photos**: since 31 March 2025 the Google Photos interface no longer lets apps share photos ([Google's notice](https://developers.google.com/photos/support/updates)).
+- **Safety**: consent box, "show only the area" (the exact place is then never stored), report button, hidden after three reports, removing a photo closes its sharing.
+- **Tests**: `node test.mjs` runs the server against a pretend Google (`fake-google.mjs`).
+- **Limits**: a real Google account has not been tried until the organiser enters the codes; showing the full photo relies on Google's public image address for shared files, which Google does not promise to keep; the map loads the latest 5,000 photos; OpenStreetMap's free tiles are for light use.
+- **Demo photos**: from Wikimedia Commons, authors and licences in `public/demo/demo.json` and on each photo.
+- **Scale-up plan** (*draft*): own domain, map tiles from a paid or own server, photos loaded by area, store apps.
 
 ## WHAT NOW
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 22.13 or newer.
 
 ```bash
 git clone git@github.com:Sherlock2019/Streetphotos.git
@@ -37,14 +52,16 @@ cd Streetphotos
 ./start.sh stop
 ```
 
-Investors: *amount and use of funds to be defined.*
+Then open `/admin` and follow the steps there to switch on Google sign-in.
 
-**Online copy:** https://streeteye.15-237-116-247.sslip.io (starter page). Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so the page never goes offline.
+**Online copy:** https://streeteye.15-237-116-247.sslip.io. Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so it never goes offline.
+
+Investors: *amount and use of funds to be defined.*
 
 ## WHAT NEXT
 
-- **Now**: agree on the plan.
-- **Next**: take a picture, pin it, approve it, show it on the map.
-- **Later**: profiles, likes, walks between photo spots.
+- **Now**: Google codes, then first photos from real phones.
+- **Next**: likes, comments, the venues of Saigon Photo Shoot on the same map.
+- **Later**: walks between photo spots, store apps.
 
 Build it with us: we need a mobile developer and photographers. *Contact link to be added.*

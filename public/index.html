@@ -1,10 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saigon Photo Shoot, the photo map</title>
-<meta name="theme-color" content="#0d3441"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png">
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#0d3441;color:#fff;font:18px/1.6 system-ui,sans-serif;padding:28px;box-sizing:border-box}main{max-width:34rem}img{width:96px}h1{font-size:clamp(36px,9vw,60px);line-height:1.05;margin:20px 0}p{margin:0 0 14px}</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StreetEye, the street photo map</title>
+<meta name="description" content="Take a picture, pin it where you took it, sign it with your name.">
+<meta property="og:title" content="StreetEye, the street photo map"><meta property="og:description" content="Take a picture, pin it where you took it, sign it with your name."><meta property="og:image" content="/icon-512.png">
+<meta name="theme-color" content="#16213d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="StreetEye">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/style.css">
 </head>
-<body><main><img src="/icon-192.png" alt=""><h1>Saigon Photo Shoot</h1><p>Take a picture anywhere in Vietnam, pin it on the map, sign it with your name.</p><p lang="vi">Chụp một bức ảnh ở bất cứ đâu tại Việt Nam, ghim lên bản đồ và ký tên bạn.</p><p>The photo map is being prepared.</p></main></body>
+<body>
+<div id="map" aria-label="Map"></div>
+<header id="top"></header>
+<nav id="bar"></nav>
+<section id="sheet" hidden></section>
+<section id="page" hidden></section>
+<div id="toast" role="status"></div>
+<noscript>StreetEye needs JavaScript.</noscript>
+<script src="/vendor/leaflet.js"></script><script type="module" src="/app.js"></script>
+</body>
 </html>
