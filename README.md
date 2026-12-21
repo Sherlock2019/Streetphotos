@@ -1,6 +1,6 @@
-# StreetEye, the street photo map
+# Streets of Life, the street photo map
 
-Take a picture, pin it where you took it, sign it with your name. Repository: `Streetphotos` (local folder `StreetEye`). Sister project of [Saigon Photo Shoot](https://github.com/Sherlock2019/saigonphotoshoot).
+Take a picture, pin it where you took it, sign it with your name. Repository: `Streetphotos` (local folder `StreetEye`, its first name). Sister project of [Saigon Photo Shoot](https://github.com/Sherlock2019/saigonphotoshoot).
 
 ## WHY
 
@@ -34,7 +34,9 @@ It is not a photo store: the full photos stay in each person's own Google Drive.
 ## HOW
 
 - `server.mjs`: Node.js, no dependencies, SQLite in `data/`. `public/`: the app, without a build step.
-- **Sign-in**: Google, with the narrow `drive.file` permission: the app sees only the files it creates. The long-lived key Google gives is stored encrypted.
+- **Accounts**: email or username with a password, or Google. An email account can make a profile at once and connects Google Drive to add photos. The organiser makes a new-password link in `/admin`; no email is sent.
+- **Membership**: 3 months free, then US$9 a month (`OFFER` in `server.mjs`). *Draft: the date is counted and shown, but no payment company is connected, so nothing is charged or blocked.* Terms and privacy: `/terms`, a draft for a lawyer to check.
+- **Google Drive**: Google, with the narrow `drive.file` permission: the app sees only the files it creates. The long-lived key Google gives is stored encrypted.
 - **A new photo**: the phone redraws it (up to 4096 pixels, hidden GPS data removed), sends it straight to the person's Drive, in a folder named StreetEye; the server checks that the file is theirs, opens it to "anyone with the link", and stores the place, the link and a 240 × 280 stamp.
 - **Why Drive and not Google Photos**: since 31 March 2025 the Google Photos interface no longer lets apps share photos ([Google's notice](https://developers.google.com/photos/support/updates)).
 - **Safety**: consent box, "show only the area" (the exact place is then never stored), report button, hidden after three reports, removing a photo closes its sharing.
@@ -57,7 +59,7 @@ cd Streetphotos
 
 Then open `/admin` and follow the steps there to switch on Google sign-in.
 
-**Online copy:** https://streetphotomap.15-237-116-247.sslip.io (the first address, `streeteye.…`, leads there). Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so it never goes offline.
+**Online copy:** https://streetsoflife.15-237-116-247.sslip.io (the earlier addresses lead there). Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so it never goes offline.
 
 Investors: *amount and use of funds to be defined.*
 

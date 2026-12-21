@@ -3,8 +3,8 @@
 # ./deploy-paris.sh rollback   back to the previous version
 set -euo pipefail
 cd "$(dirname "$0")"
-H=streetphotomap.15-237-116-247.sslip.io
-OLD=streeteye.15-237-116-247.sslip.io   # the first address, sends visitors to the new one
+H=streetsoflife.15-237-116-247.sslip.io
+OLD="streetphotomap.15-237-116-247.sslip.io streeteye.15-237-116-247.sslip.io"   # earlier addresses, they send visitors to the new one
 SSH="$HOME/mamaboon.sh"
 
 if [ "${1:-}" != rollback ]; then
@@ -99,17 +99,18 @@ server {
     }
 }
 N
-[ -f /etc/letsencrypt/live/$OLD/fullchain.pem ] && cat >> $SITE <<N
+for o in $OLD; do if [ -f /etc/letsencrypt/live/$o/fullchain.pem ]; then cat >> $SITE <<N
 server {
     listen 443 ssl; listen [::]:443 ssl;
-    server_name $OLD;
-    ssl_certificate /etc/letsencrypt/live/$OLD/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$OLD/privkey.pem;
+    server_name $o;
+    ssl_certificate /etc/letsencrypt/live/$o/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$o/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     server_tokens off;
     return 301 https://$H\$request_uri;
 }
 N
+fi; done
 ln -sf $SITE /etc/nginx/sites-enabled/streeteye
 test_nginx || { mv $SITE.old $SITE; exit 1; }
 rm -f $SITE.old; to $NEW

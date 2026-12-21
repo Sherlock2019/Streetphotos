@@ -1,4 +1,4 @@
-// StreetEye: a map of street photos. The photos stay in each photographer's own Google Drive;
+// Streets of Life: a map of street photos. The photos stay in each photographer's own Google Drive;
 // this server keeps the place, the author, the link and a tiny "stamp" of each one. No dependencies.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -33,6 +33,7 @@ CREATE INDEX IF NOT EXISTS pins_user ON pins(user);
 CREATE TABLE IF NOT EXISTS reports(pin TEXT NOT NULL REFERENCES pins(id) ON DELETE CASCADE, who TEXT NOT NULL, why TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(pin, who));
 CREATE TABLE IF NOT EXISTS profiles(user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, bio TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', path INTEGER NOT NULL DEFAULT 0, pic BLOB, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS times(pin TEXT PRIMARY KEY REFERENCES pins(id) ON DELETE CASCADE, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS logins(user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, login TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);`);
 fs.chmodSync(path.join(DATA, 'streeteye.db'), 0o600);
 const one = (q, ...a) => db.prepare(q).get(...a), all = (q, ...a) => db.prepare(q).all(...a), run = (q, ...a) => db.prepare(q).run(...a);
@@ -88,7 +89,7 @@ async function access(u) { // a one-hour pass that opens only the photos made wi
 const drive = (tok, p, o = {}) => ask(G.api + '/drive/v3/' + p, { ...o, headers: { authorization: 'Bearer ' + tok, ...(o.body ? { 'content-type': 'application/json' } : {}) } });
 async function folder(u, tok) {
   if (u.folder) { const r = await drive(tok, `files/${u.folder}?fields=id,trashed`); if (r.ok && !r.j.trashed) return u.folder; }
-  const r = await drive(tok, 'files?fields=id', { method: 'POST', body: JSON.stringify({ name: 'StreetEye', mimeType: 'application/vnd.google-apps.folder' }) }); if (!r.ok) throw new Bad('google-down', 502);
+  const r = await drive(tok, 'files?fields=id', { method: 'POST', body: JSON.stringify({ name: 'Streets of Life', mimeType: 'application/vnd.google-apps.folder' }) }); if (!r.ok) throw new Bad('google-down', 502);
   run('UPDATE users SET folder=? WHERE id=?', r.j.id, u.id); return r.j.id;
 }
 async function unshare(tok, file) { const r = await drive(tok, `files/${file}/permissions/anyoneWithLink`, { method: 'DELETE' }); return r.ok || r.status === 404; }
@@ -96,7 +97,10 @@ async function unshare(tok, file) { const r = await drive(tok, `files/${file}/pe
 const pinRow = p => ({ id: p.id, user: p.user, file: p.file, lat: p.lat, lng: p.lng, area: !!p.area, title: p.title, taken: p.taken, w: p.w, h: p.h, ...whereIs(p.lat, p.lng) });
 const COLS = 'id,user,file,lat,lng,area,title,taken,w,h';
 const PEOPLE = "SELECT u.id, u.name, u.insta, coalesce(p.bio,'') bio, coalesce(p.city,'') city, coalesce(p.path,0) path, CASE WHEN p.pic IS NULL THEN '' ELSE p.at END pic, p.user IS NOT NULL made FROM users u LEFT JOIN profiles p ON p.user=u.id";
-const face = u => ({ name: u.name, insta: u.insta, bio: u.bio, city: u.city, path: !!u.path, pic: u.pic }), meView = u => { const r = u && one(PEOPLE + ' WHERE u.id=?', u.id); return r ? { id: r.id, ...face(r) } : null; };
+const face = u => ({ name: u.name, insta: u.insta, bio: u.bio, city: u.city, path: !!u.path, pic: u.pic }), meView = u => { const r = u && one(PEOPLE + ' WHERE u.id=?', u.id); return r ? { id: r.id, ...face(r), drive: !!u.refresh, free: freeTill(u.at) } : null; };
+// membership: free at first; nothing is charged yet, no payment company is connected
+const OFFER = { months: 3, usd: 9 }, freeTill = at => { const d = new Date(at); d.setUTCMonth(d.getUTCMonth() + OFFER.months); return d.toISOString().slice(0, 10); };
+const same = (pw, r) => crypto.timingSafeEqual(scrypt(pw, r.salt), Buffer.from(r.hash, 'hex')), hashed = pw => { const salt = crypto.randomBytes(16).toString('hex'); return [salt, scrypt(pw, salt).toString('hex')]; };
 // the hour of a photo is public only when its author shares the walking path, and never for "area only" photos
 const times = () => new Map(all('SELECT t.pin, t.ts FROM times t JOIN pins p ON p.id=t.pin JOIN profiles f ON f.user=p.user WHERE f.path=1 AND p.area=0').map(t => [t.pin, t.ts]));
 
@@ -105,7 +109,7 @@ const api = {
   'GET /api/map': req => {
     const pins = all(`SELECT ${COLS} FROM pins WHERE hidden=0 ORDER BY at DESC LIMIT 5000`).map(pinRow), ts = times(), demo = setting('demo') !== 'off', ids = new Set(pins.map(p => p.user));
     for (const p of pins) if (ts.has(p.id)) p.ts = ts.get(p.id);
-    return { me: meView(me(req)), ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all(PEOPLE).filter(u => ids.has(u.id) || u.made).map(u => [u.id, face(u)])), demo: demo ? DEMO.map(d => ({ ...d, ...whereIs(d.lat, d.lng) })) : [] };
+    return { me: meView(me(req)), offer: OFFER, ready: !!google().id, photo: G.photo, upload: G.api + '/upload/drive/v3/files?uploadType=multipart&fields=id', pins, users: Object.fromEntries(all(PEOPLE).filter(u => ids.has(u.id) || u.made).map(u => [u.id, face(u)])), demo: demo ? DEMO.map(d => ({ ...d, ...whereIs(d.lat, d.lng) })) : [] };
   },
   'GET /api/places': (req, ip) => { slow('s' + ip, 120, 6e4); return { places: findCity(text(new URL(req.url, 'http://x').searchParams.get('q'), 60)) }; },
   // the phone sends the photo straight to the person's Drive with this pass; it never comes here
@@ -135,8 +139,20 @@ const api = {
   },
   'POST /api/me/delete': async req => {
     const u = need(req); await body(req); let closed = true;
-    try { const tok = await access(u); for (const p of all('SELECT file FROM pins WHERE user=?', u.id)) closed = await unshare(tok, p.file) && closed; await ask(G.revoke, form({ token: unlock(u.refresh) })); } catch { closed = false; }
+    if (u.refresh) try { const tok = await access(u); for (const p of all('SELECT file FROM pins WHERE user=?', u.id)) closed = await unshare(tok, p.file) && closed; await ask(G.revoke, form({ token: unlock(u.refresh) })); } catch { closed = false; }
     run('DELETE FROM users WHERE id=?', u.id); return { ok: true, closed, _cookie: cookie('se', '', 0) };
+  },
+  // one window for both: a known account logs in, a new one is created
+  'POST /api/enter': async (req, ip) => {
+    const b = await body(req), l = text(b.login, 120).toLowerCase(), pw = String(b.password || '').slice(0, 200); slow('e' + ip, 20, 9e5); slow('e' + l, 10, 9e5);
+    if (!/^([^\s@]+@[^\s@]+\.[^\s@]+|[a-z0-9._-]{3,30})$/.test(l)) throw new Bad('bad-login');
+    const r = one('SELECT * FROM logins WHERE login=?', l); let u = r?.user; if (r && !same(pw, r)) throw new Bad('wrong-password', 401);
+    if (!r) { if (pw.length < 8) throw new Bad('short'); if (b.agree !== true) throw new Bad('agree'); u = id(); run('INSERT INTO users(id,sub,name,at) VALUES(?,?,?,?)', u, 'pw:' + u, '', now()); run('INSERT INTO logins VALUES(?,?,?,?)', u, l, ...hashed(pw)); }
+    hits.delete('e' + l); return { ok: true, created: !r, _cookie: cookie('se', badge('u', u, 180), 180) };
+  },
+  'POST /api/reset': async (req, ip) => { // the link the organiser sends works once, for two days
+    const b = await body(req), pw = String(b.password || '').slice(0, 200); slow('w' + ip, 20, 9e5); const [u, h] = (holder('r', b.token) || '').split('-'), r = u && one('SELECT * FROM logins WHERE user=?', u); if (!r || r.hash.slice(0, 8) !== h) throw new Bad('old-link'); if (pw.length < 8) throw new Bad('short');
+    run('UPDATE logins SET salt=?, hash=? WHERE user=?', ...hashed(pw), u); return { ok: true, _cookie: cookie('se', badge('u', u, 180), 180) };
   },
   'POST /api/logout': async req => { await body(req); return { ok: true, _cookie: cookie('se', '', 0) }; },
   'POST /api/report': async (req, ip) => {
@@ -155,6 +171,7 @@ const api = {
     needAdmin(req); const b = await body(req), g = text(b.id, 200), s = text(b.secret, 200); if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(g)) throw new Bad('invalid:id'); if (!s && !(g === setting('gid') && setting('gsecret'))) throw new Bad('missing:secret');
     set('gid', g); if (s) set('gsecret', lock(s)); return { ok: true };
   },
+  'POST /api/admin/reset': async req => { needAdmin(req); const b = await body(req), r = one('SELECT * FROM logins WHERE login=?', text(b.login, 120).toLowerCase()); if (!r) throw new Bad('not-found', 404); return { link: `${SITE}/?reset=${badge('r', r.user + '-' + r.hash.slice(0, 8), 2)}` }; },
   'POST /api/admin/demo': async req => { needAdmin(req); const b = await body(req); set('demo', b.on === false ? 'off' : 'on'); return { ok: true }; },
   'POST /api/admin/pin': async req => { needAdmin(req); const b = await body(req); if (!one('SELECT id FROM pins WHERE id=?', String(b.id))) throw new Bad('not-found', 404); run('UPDATE pins SET hidden=? WHERE id=?', b.hidden ? 1 : 0, String(b.id)); if (!b.hidden) run('DELETE FROM reports WHERE pin=?', String(b.id)); return { ok: true }; },
 };
@@ -175,7 +192,9 @@ async function signIn(req, res, u, ip) {
   const r = await ask(G.token, form({ code: q.get('code'), client_id: g.id, client_secret: g.secret, redirect_uri: SITE + '/auth/back', grant_type: 'authorization_code' })); if (!r.ok) { console.error('google sign-in', r.status, r.j.error); return go(res, '/?e=again', [clear]); }
   if (!String(r.j.scope || '').split(' ').includes(DRIVE)) return go(res, '/?e=drive', [clear]); // they unticked the box that lets us save the photo
   const t = JSON.parse(Buffer.from(String(r.j.id_token).split('.')[1] || '', 'base64url') + ''); if (t.aud !== g.id || !t.sub) return go(res, '/?e=again', [clear]); // came straight from Google over TLS
-  let user = one('SELECT * FROM users WHERE sub=?', t.sub); const fresh = !user; if (fresh) { run('INSERT INTO users(id,sub,name,at) VALUES(?,?,?,?)', id(), t.sub, text(t.name, 60) || 'StreetEye', now()); user = one('SELECT * FROM users WHERE sub=?', t.sub); }
+  let user = one('SELECT * FROM users WHERE sub=?', t.sub); const cur = me(req), gn = text(t.name, 60) || 'Photographer';
+  if (!user && cur?.sub.startsWith('pw:')) { run("UPDATE users SET sub=?, name=CASE WHEN name='' THEN ? ELSE name END WHERE id=?", t.sub, gn, cur.id); user = one('SELECT * FROM users WHERE id=?', cur.id); } // an email account connects its Google Drive
+  const fresh = !user; if (fresh) { run('INSERT INTO users(id,sub,name,at) VALUES(?,?,?,?)', id(), t.sub, gn, now()); user = one('SELECT * FROM users WHERE sub=?', t.sub); }
   if (r.j.refresh_token) run('UPDATE users SET refresh=? WHERE id=?', lock(r.j.refresh_token), user.id);
   go(res, fresh ? '/?hello=1' : '/', [clear, cookie('se', badge('u', user.id, 180), 180)]);
 }
@@ -193,10 +212,10 @@ http.createServer(async (req, res) => {
     if (m) { const s = one('SELECT pic FROM profiles WHERE user=? AND pic IS NOT NULL', m[1]); if (!s) throw new Bad('not-found', 404); res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400', ...HEAD }); return res.end(s.pic); }
     if (p === '/' || p === '/map' || (m = p.match(/^\/(p|u)\/([\w-]{1,40})$/))) { // a shared link shows the stamp in chats
       let h = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); const x = m?.[1] === 'p' && one('SELECT p.id,p.title,u.name FROM pins p JOIN users u ON u.id=p.user WHERE p.id=? AND hidden=0', m[2]);
-      if (x) h = h.replace(/<title>.*?<\/title>/, () => `<title>${esc(x.title || 'StreetEye')}, ${esc(x.name)}</title>`).replace(/(og:title" content=")[^"]*/, (_, a) => a + esc(`${x.title || 'Street photo'}, ${x.name}`)).replace(/(og:image" content=")[^"]*/, (_, a) => `${a}${SITE}/s/${x.id}.jpg`); else h = h.replace(/(og:image" content=")/, (_, a) => a + SITE);
+      if (x) h = h.replace(/<title>.*?<\/title>/, () => `<title>${esc(x.title || 'Streets of Life')}, ${esc(x.name)}</title>`).replace(/(og:title" content=")[^"]*/, (_, a) => a + esc(`${x.title || 'Street photo'}, ${x.name}`)).replace(/(og:image" content=")[^"]*/, (_, a) => `${a}${SITE}/s/${x.id}.jpg`); else h = h.replace(/(og:image" content=")/, (_, a) => a + SITE);
       res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache', ...HEAD }); return res.end(h);
     }
-    const f = path.normalize(path.join(PUB, p === '/admin' ? 'admin.html' : p)); if (!f.startsWith(PUB + path.sep)) throw new Bad('address', 403);
+    const f = path.normalize(path.join(PUB, p === '/admin' ? 'admin.html' : p === '/terms' ? 'terms.html' : p)); if (!f.startsWith(PUB + path.sep)) throw new Bad('address', 403);
     let b; try { b = fs.readFileSync(f); } catch { throw new Bad('not-found', 404); }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': /^\/(fonts|vendor|demo)\//.test(p) ? 'public, max-age=604800' : 'no-cache', ...HEAD }); res.end(b);
   } catch (e) { if (!(e instanceof Bad)) console.error(e); if (res.headersSent) return res.end(); send(e.status || 500, { error: e instanceof Bad ? e.message : 'server' }); }

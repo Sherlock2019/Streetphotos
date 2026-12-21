@@ -1,5 +1,5 @@
 {
-  "name": "StreetEye", "short_name": "StreetEye", "description": "The street photo map", "id": "/", "start_url": "/", "scope": "/", "display": "standalone",
-  "background_color": "#16213d", "theme_color": "#16213d",
+  "name": "Streets of Life", "short_name": "Streets of Life", "description": "The street photo map", "id": "/", "start_url": "/", "scope": "/", "display": "standalone",
+  "background_color": "#ffffff", "theme_color": "#16213d",
   "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }]
 }
