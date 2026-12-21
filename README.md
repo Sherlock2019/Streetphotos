@@ -39,6 +39,8 @@ cd Streetphotos
 
 Investors: *amount and use of funds to be defined.*
 
+**Online copy:** https://streeteye.15-237-116-247.sslip.io (starter page). Update it with `./deploy-paris.sh`, go back with `./deploy-paris.sh rollback`: two copies on ports 4411 and 4412, so the page never goes offline.
+
 ## WHAT NEXT
 
 - **Now**: agree on the plan.
